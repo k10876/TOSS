@@ -12,13 +12,14 @@ export function useProjectRealtime(input: {
   effectiveUserId: string;
   shareToken: string | null;
   guestSession: string | null;
+  onAccessChanged: () => void;
 }) {
   const collaborationBackend = useCollaborationBackend();
   const actor = useActorRef(projectRealtimeMachine, {
     input: {
       open: collaborationBackend.openProject,
       onProjectReplaced: () => window.location.reload(),
-      onAccessChanged: () => window.location.reload(),
+      onAccessChanged: input.onAccessChanged,
     },
   });
   const snapshot = useSelector(actor, (current) => current);

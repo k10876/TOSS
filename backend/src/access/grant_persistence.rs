@@ -1,7 +1,8 @@
 //! Project role and organization/group grant persistence.
 
 use super::grant_model::{
-    ProjectGroupRoleBinding, ProjectOrganizationAccess, ProjectRoleBinding, ProjectRoleSource,
+    ProjectAccount, ProjectGroupRoleBinding, ProjectOrganizationAccess, ProjectRoleBinding,
+    ProjectRoleSource,
 };
 use super::{ProjectPermission, ProjectRole};
 use chrono::{DateTime, Utc};
@@ -122,8 +123,13 @@ pub(crate) async fn list_roles(
 ) -> Result<Vec<ProjectRoleBinding>, sqlx::Error> {
     let rows = sqlx::query(
         "select project_id, user_id, role, granted_at
-         from project_roles
-         where project_id = $1
+         from (
+           select distinct on (user_id) project_id, user_id, role, granted_at
+           from project_roles
+           where project_id = $1
+           order by user_id, case role when 'Owner' then 3 when 'ReadWrite' then 2 else 1 end desc,
+                    granted_at desc
+         ) effective_roles
          order by granted_at desc",
     )
     .bind(project_id)
@@ -150,10 +156,9 @@ pub(crate) async fn upsert_role(
     let row = sqlx::query(
         "insert into project_roles (project_id, user_id, role, granted_at, source)
          values ($1, $2, $3, $4, $5)
-         on conflict (project_id, user_id) do update
+         on conflict (project_id, user_id, source) do update
          set role = excluded.role,
-             granted_at = excluded.granted_at,
-             source = excluded.source
+             granted_at = excluded.granted_at
          returning project_id, user_id, role, granted_at",
     )
     .bind(project_id)
@@ -178,30 +183,23 @@ pub(crate) async fn grant_project_share_link_role_at_least(
     requested_role: ProjectRole,
     granted_at: DateTime<Utc>,
 ) -> Result<ProjectRole, sqlx::Error> {
-    sqlx::query_scalar(
+    lock_project_access_epoch_for_write(connection, project_id).await?;
+    let direct_role = direct_project_role(connection, project_id, user_id).await?;
+    if direct_role == Some(ProjectRole::Owner) {
+        return Ok(ProjectRole::Owner);
+    }
+    let share_role: ProjectRole = sqlx::query_scalar(
         "insert into project_roles (project_id, user_id, role, granted_at, source)
-         values ($1, $2, $3, $4, $5)
-         on conflict (project_id, user_id) do update
+         values ($1, $2, $3, $4, 'share_link_invite')
+         on conflict (project_id, user_id, source) do update
          set role = case
-               when project_roles.role = 'Owner' then project_roles.role
-               when project_roles.role = 'ReadWrite' and excluded.role = 'ReadOnly'
-                 then project_roles.role
+               when project_roles.role = 'ReadWrite' then project_roles.role
                else excluded.role
              end,
              granted_at = case
-               when project_roles.role = 'Owner' then project_roles.granted_at
                when project_roles.role = 'ReadWrite' and excluded.role = 'ReadOnly'
                  then project_roles.granted_at
                else excluded.granted_at
-             end,
-             source = case
-               when project_roles.role = 'Owner' then project_roles.source
-               when project_roles.role = 'ReadWrite'
-                 and excluded.role in ('ReadWrite', 'ReadOnly')
-                 then project_roles.source
-               when project_roles.role = 'ReadOnly' and excluded.role = 'ReadOnly'
-                 then project_roles.source
-               else excluded.source
              end
          returning role",
     )
@@ -209,8 +207,66 @@ pub(crate) async fn grant_project_share_link_role_at_least(
     .bind(user_id)
     .bind(requested_role)
     .bind(granted_at)
-    .bind(ProjectRoleSource::ShareLinkInvite)
     .fetch_one(connection)
+    .await?;
+    Ok(direct_role
+        .filter(|role| role.rank() > share_role.rank())
+        .unwrap_or(share_role))
+}
+
+pub(super) async fn direct_project_role(
+    connection: &mut PgConnection,
+    project_id: Uuid,
+    user_id: Uuid,
+) -> Result<Option<ProjectRole>, sqlx::Error> {
+    sqlx::query_scalar(
+        "select role from project_roles
+         where project_id = $1 and user_id = $2 and source = 'direct_role'",
+    )
+    .bind(project_id)
+    .bind(user_id)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn delete_individual_role(
+    connection: &mut PgConnection,
+    project_id: Uuid,
+    user_id: Uuid,
+) -> Result<bool, sqlx::Error> {
+    let deleted = sqlx::query(
+        "delete from project_roles
+         where project_id = $1 and user_id = $2
+           and source = 'direct_role' and role <> 'Owner'",
+    )
+    .bind(project_id)
+    .bind(user_id)
+    .execute(connection)
+    .await?;
+    Ok(deleted.rows_affected() > 0)
+}
+
+pub(super) async fn search_project_accounts(
+    db: &PgPool,
+    project_id: Uuid,
+    term: &str,
+) -> Result<Vec<ProjectAccount>, sqlx::Error> {
+    sqlx::query_as(
+        "select u.id as user_id, u.email, u.display_name
+         from users u
+         where (starts_with(lower(u.email), lower($2))
+             or starts_with(lower(u.username), lower($2))
+             or starts_with(lower(u.display_name), lower($2)))
+           and not exists (
+             select 1 from project_roles role
+             where role.project_id = $1 and role.user_id = u.id and role.role = 'Owner'
+           )
+         order by lower(u.display_name), u.id
+         limit 20",
+    )
+    .bind(project_id)
+    .bind(term)
+    .fetch_all(db)
     .await
 }
 

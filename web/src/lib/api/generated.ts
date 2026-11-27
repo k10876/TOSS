@@ -751,6 +751,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/access-users/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["search_project_accounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/archive": {
         parameters: {
             query?: never;
@@ -1294,6 +1312,25 @@ export interface paths {
         put?: never;
         post: operations["upsert_project_role"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/roles/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_individual_project_role"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2285,6 +2322,7 @@ export interface components {
             access_type: components["schemas"]["ProjectAccessType"];
             display_name: string;
             email: string;
+            individual_role?: null | components["schemas"]["ProjectRole"];
             role: components["schemas"]["ProjectRole"];
             sources: components["schemas"]["ProjectAccessSource"][];
             /** Format: uuid */
@@ -2292,6 +2330,15 @@ export interface components {
         };
         ProjectAccessUserListResponse: {
             users: components["schemas"]["ProjectAccessUser"][];
+        };
+        ProjectAccount: {
+            display_name: string;
+            email: string;
+            /** Format: uuid */
+            user_id: string;
+        };
+        ProjectAccountSearchResponse: {
+            accounts: components["schemas"]["ProjectAccount"][];
         };
         ProjectAsset: {
             /** Format: uuid */
@@ -4291,6 +4338,41 @@ export interface operations {
             };
         };
     };
+    search_project_accounts: {
+        parameters: {
+            query: {
+                /** @description Account search prefix of 2 to 128 characters */
+                q: string;
+            };
+            header?: never;
+            path: {
+                /** @description Project ID */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching accounts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectAccountSearchResponse"];
+                };
+            };
+            /** @description Error response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     download_project_archive: {
         parameters: {
             query?: never;
@@ -5614,6 +5696,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectRoleBinding"];
                 };
+            };
+            /** @description Error response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_individual_project_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error response */
             default: {

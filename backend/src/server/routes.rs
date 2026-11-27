@@ -2,14 +2,14 @@ use super::runtime::{health, ready};
 use crate::access::{
     auth_config, auth_logout, auth_me, create_organization, create_personal_access_token,
     create_project_share_link, create_temporary_share_login, delete_group_role,
-    delete_org_group_role_mapping, delete_project_organization_access, get_admin_auth_settings,
-    join_project_share_link, list_group_roles, list_my_organizations, list_org_group_role_mappings,
-    list_organizations, list_personal_access_tokens, list_project_access_users,
-    list_project_organization_access, list_project_share_links, list_roles, local_login,
-    local_register, oidc_callback, oidc_login, resolve_project_share_link,
-    revoke_personal_access_token, revoke_project_share_link, upsert_admin_auth_settings,
-    upsert_group_role, upsert_org_group_role_mapping, upsert_project_organization_access,
-    upsert_role,
+    delete_individual_role, delete_org_group_role_mapping, delete_project_organization_access,
+    get_admin_auth_settings, join_project_share_link, list_group_roles, list_my_organizations,
+    list_org_group_role_mappings, list_organizations, list_personal_access_tokens,
+    list_project_access_users, list_project_organization_access, list_project_share_links,
+    list_roles, local_login, local_register, oidc_callback, oidc_login, resolve_project_share_link,
+    revoke_personal_access_token, revoke_project_share_link, search_project_accounts,
+    upsert_admin_auth_settings, upsert_group_role, upsert_org_group_role_mapping,
+    upsert_project_organization_access, upsert_role,
 };
 use crate::app_state::AppState;
 use crate::collaboration::{project_ws_handler, realtime_auth, ws_handler};
@@ -264,6 +264,14 @@ pub(super) fn build_router() -> Router<AppState> {
         .route(
             "/v1/projects/{project_id}/roles",
             get(list_roles).post(upsert_role),
+        )
+        .route(
+            "/v1/projects/{project_id}/roles/{user_id}",
+            delete(delete_individual_role),
+        )
+        .route(
+            "/v1/projects/{project_id}/access-users/search",
+            get(search_project_accounts),
         )
         .route(
             "/v1/projects/{project_id}/access-users",

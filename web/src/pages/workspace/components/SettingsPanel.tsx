@@ -11,8 +11,7 @@ import {
   Link2,
   Settings2,
   Share2,
-  UserRound,
-  UsersRound
+  UsersRound,
 } from "lucide-react";
 import {
   UiBadge,
@@ -26,13 +25,11 @@ import {
 } from "@/components/ui";
 import type {
   ExternalGitProvider,
+  IndividualProjectRole,
   OrganizationMembership,
-  ProjectAccessType,
   ProjectAccessUser,
-  ProjectAccessSource,
   ProjectOrganizationAccess,
   ProjectPermission,
-  ProjectRole,
   ProjectShareLink
 } from "@/lib/api";
 import type { Translator } from "@/lib/i18n";
@@ -41,6 +38,7 @@ import type {
   WorkspaceSettingsSectionId
 } from "@/pages/workspace/types";
 import { ExternalGitSettingsCard } from "./ExternalGitSettingsCard";
+import { ProjectAccessUsersCard } from "./ProjectAccessUsersCard";
 
 const SETTINGS_SECTION_STORAGE_KEY = "toss.workspace-settings-section";
 
@@ -157,9 +155,7 @@ export function SettingsPanel({
   onRevokeShare,
   onGrantOrgAccess,
   onRevokeOrgAccess,
-  formatAccessType,
-  formatRoleLabel,
-  formatAccessSource,
+  onSetIndividualRole,
   optionalSections = [],
   preferredSection,
   t
@@ -197,9 +193,7 @@ export function SettingsPanel({
   onRevokeShare: (shareLinkId: string) => Promise<void>;
   onGrantOrgAccess: (organizationId: string, permission: ProjectPermission) => Promise<void>;
   onRevokeOrgAccess: (organizationId: string) => Promise<void>;
-  formatAccessType: (accessType: ProjectAccessType, role: ProjectRole) => string;
-  formatRoleLabel: (role: ProjectRole) => string;
-  formatAccessSource: (source: ProjectAccessSource) => string;
+  onSetIndividualRole: (userId: string, role: IndividualProjectRole | null) => Promise<void>;
   optionalSections?: readonly WorkspaceOptionalSettingsSectionDescriptor[];
   preferredSection?: WorkspaceSettingsSectionId | null;
   t: Translator;
@@ -491,34 +485,14 @@ export function SettingsPanel({
               )}
             </UiCard>
 
-            <UiCard className="settings-section-card" contentLayout="column gap:md pad:md align:horizontal-stretch">
-              <UiSectionHeading
-                icon={<UsersRound size={18} aria-hidden />}
-                title={t("settings.projectUsers")}
-              />
-              {projectAccessUsers.length > 0 ? (
-                <div className="settings-user-list">
-                  {projectAccessUsers.map((user) => (
-                    <div className="settings-user-card" key={`${projectId}-${user.user_id}`}>
-                      <span className="settings-user-avatar">
-                        <UserRound size={16} aria-hidden />
-                      </span>
-                      <span className="settings-user-copy">
-                        <strong>{user.display_name || user.email}</strong>
-                        <small>{user.email}</small>
-                        <small>{formatAccessType(user.access_type, user.role)}</small>
-                      </span>
-                      <UiBadge>{formatRoleLabel(user.role)}</UiBadge>
-                      <small className="settings-user-source">
-                        {user.sources.map((source) => formatAccessSource(source)).join(", ")}
-                      </small>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <small className="settings-empty-copy">{t("settings.noUsers")}</small>
-              )}
-            </UiCard>
+            <ProjectAccessUsersCard
+              key={projectId}
+              projectId={projectId}
+              users={projectAccessUsers}
+              canManageProject={canManageProject}
+              onSetIndividualRole={onSetIndividualRole}
+              t={t}
+            />
           </div>
         )}
         {optionalSections.map((section) => activeSection === section.section && (

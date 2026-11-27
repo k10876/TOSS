@@ -135,6 +135,9 @@ export type ProjectAccessSource = ApiSchema<"ProjectAccessSource">;
 export type ProjectAccessUser = ApiSchema<"ProjectAccessUser">;
 export type ProjectAccessUserListResponse =
   ApiSchema<"ProjectAccessUserListResponse">;
+export type ProjectAccount = ApiSchema<"ProjectAccount">;
+export type ProjectAccountSearchResponse = ApiSchema<"ProjectAccountSearchResponse">;
+export type IndividualProjectRole = Exclude<ProjectRole, "Owner">;
 export type ProjectRoleBinding = ApiSchema<"ProjectRoleBinding">;
 export type ProjectGroupRoleBinding = ApiSchema<"ProjectGroupRoleBinding">;
 

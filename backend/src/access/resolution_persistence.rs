@@ -38,6 +38,8 @@ pub(crate) async fn project_user_access(
            select role.role
            from project_roles role
            where role.project_id = $2 and role.user_id = $1
+           order by case role.role when 'Owner' then 3 when 'ReadWrite' then 2 else 1 end desc
+           limit 1
          ) as direct_role,
          (
            select organization_access.permission
@@ -91,6 +93,8 @@ pub(crate) async fn list_project_catalog_access(
              select role.role
              from project_roles role
              where role.project_id = visible.project_id and role.user_id = $1
+             order by case role.role when 'Owner' then 3 when 'ReadWrite' then 2 else 1 end desc
+             limit 1
            ) as direct_role,
            (
              select organization_access.permission

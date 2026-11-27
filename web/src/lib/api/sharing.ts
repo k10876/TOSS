@@ -8,10 +8,13 @@ import {
 import type {
   CreateProjectShareLinkInput,
   CreateProjectShareLinkResponse,
+  IndividualProjectRole,
   JoinProjectShareLinkResponse,
+  ProjectAccountSearchResponse,
   ProjectAccessUserListResponse,
   ProjectOrganizationAccess,
   ProjectPermission,
+  ProjectRoleBinding,
   ProjectShareLink,
   ResolveProjectShareLinkResponse,
   TemporaryShareLoginInput,
@@ -106,6 +109,39 @@ export async function listProjectAccessUsers(projectId: string) {
     headers: authHeaders()
   });
   return parseJsonOrThrow<ProjectAccessUserListResponse>(response, "api.listAccessUsers");
+}
+
+export async function searchProjectAccounts(projectId: string, term: string) {
+  const query = new URLSearchParams({ q: term });
+  const response = await fetch(apiUrl(`/v1/projects/${projectId}/access-users/search?${query}`), {
+    cache: "no-store",
+    credentials: authCredentials(),
+    headers: authHeaders()
+  });
+  return parseJsonOrThrow<ProjectAccountSearchResponse>(response, "api.searchProjectAccounts");
+}
+
+export async function upsertIndividualProjectRole(
+  projectId: string,
+  userId: string,
+  role: IndividualProjectRole
+) {
+  const response = await fetch(apiUrl(`/v1/projects/${projectId}/roles`), {
+    method: "POST",
+    credentials: authCredentials(),
+    headers: authHeaders({ "content-type": "application/json" }),
+    body: JSON.stringify({ user_id: userId, role })
+  });
+  return parseJsonOrThrow<ProjectRoleBinding>(response, "api.saveIndividualProjectRole");
+}
+
+export async function deleteIndividualProjectRole(projectId: string, userId: string) {
+  const response = await fetch(apiUrl(`/v1/projects/${projectId}/roles/${userId}`), {
+    method: "DELETE",
+    credentials: authCredentials(),
+    headers: authHeaders()
+  });
+  if (!response.ok) await throwApiError(response, "api.removeIndividualProjectRole");
 }
 
 export function projectThumbnailUrl(projectId: string, versionHint?: string) {

@@ -28,6 +28,7 @@ type UseRealtimeDocParams = {
   effectiveUserName: string;
   shareToken?: string | null;
   guestSession?: string | null;
+  onAccessChanged?: () => void;
 };
 
 const INACTIVE_RECONNECT_STATE: ReconnectState = {
@@ -48,6 +49,7 @@ export function useRealtimeDoc({
   effectiveUserName,
   shareToken,
   guestSession,
+  onAccessChanged = () => window.location.reload(),
 }: UseRealtimeDocParams) {
   const collaborationBackend = useCollaborationBackend();
   const hasActiveLiveDoc = useMemo(
@@ -103,7 +105,7 @@ export function useRealtimeDoc({
     input: {
       openSession: collaborationBackend.openDocument,
       onProjectReplaced: () => window.location.reload(),
-      onAccessChanged: () => window.location.reload(),
+      onAccessChanged,
     },
   });
   const snapshot = useSelector(realtimeActor, (current) => current);

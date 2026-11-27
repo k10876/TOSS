@@ -7,11 +7,6 @@ import {
   type Project,
 } from "@/lib/api";
 import type { Translator } from "@/lib/i18n";
-import {
-  formatAccessSource,
-  formatAccessType,
-  formatRoleLabel,
-} from "@/pages/workspace/access";
 import { SettingsPanel } from "@/pages/workspace/components/SettingsPanel";
 import { useWorkspaceAccessActions } from "@/pages/workspace/hooks/useWorkspaceAccessActions";
 import { defaultEntryForProjectType } from "@/pages/workspace/loaders";
@@ -84,6 +79,7 @@ export function WorkspaceSettingsContainer({
     upsertOrganizationAccess: upsertOrgAccessGrant,
     removeOrganizationAccess: removeOrgAccessGrant,
     setTemplateState,
+    setIndividualRole,
   } = useWorkspaceAccessActions({
     projectId: project.id,
     sessionGeneration: projection.scope.generation,
@@ -223,11 +219,7 @@ export function WorkspaceSettingsContainer({
       onRevokeShare={revokeShare}
       onGrantOrgAccess={upsertOrgAccessGrant}
       onRevokeOrgAccess={removeOrgAccessGrant}
-      formatAccessType={(accessType, role) =>
-        formatAccessType(accessType, role, t)
-      }
-      formatRoleLabel={(role) => formatRoleLabel(role, t)}
-      formatAccessSource={(source) => formatAccessSource(source, t)}
+      onSetIndividualRole={setIndividualRole}
       optionalSections={optionalSections}
       preferredSection={preferredSection}
       t={t}

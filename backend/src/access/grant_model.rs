@@ -121,6 +121,15 @@ pub(crate) struct ProjectAccessUser {
     pub role: ProjectRole,
     pub access_type: ProjectAccessType,
     pub sources: Vec<ProjectAccessSource>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub individual_role: Option<ProjectRole>,
+}
+
+#[derive(serde::Serialize, sqlx::FromRow, utoipa::ToSchema)]
+pub(crate) struct ProjectAccount {
+    pub user_id: Uuid,
+    pub email: String,
+    pub display_name: String,
 }
 
 #[cfg(test)]

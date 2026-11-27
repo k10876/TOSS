@@ -4,8 +4,8 @@ use crate::access::{
     CreatePatInput, CreatePatResponse, CreateProjectShareLinkInput, CreateProjectShareLinkResponse,
     JoinProjectShareLinkResponse, LocalLoginInput, LocalRegisterInput, OrgGroupRoleMapping,
     Organization, OrganizationListResponse, OrganizationMembershipListResponse,
-    PersonalAccessTokenListResponse, ProjectAccessUserListResponse, ProjectGroupRoleBinding,
-    ProjectOrganizationAccess, ProjectRoleBinding, ProjectShareLink,
+    PersonalAccessTokenListResponse, ProjectAccessUserListResponse, ProjectAccountSearchResponse,
+    ProjectGroupRoleBinding, ProjectOrganizationAccess, ProjectRoleBinding, ProjectShareLink,
     ResolveProjectShareLinkResponse, SessionResponse, TemporaryShareLoginInput,
     TemporaryShareLoginResponse, UpsertAdminAuthSettingsInput, UpsertOrgGroupRoleMappingInput,
     UpsertProjectGroupRoleInput, UpsertProjectOrganizationAccessInput, UpsertRoleInput,
@@ -143,6 +143,30 @@ json_operation!(
     200,
     ProjectRoleBinding
 );
+empty_operation!(
+    delete_individual_project_role,
+    delete,
+    "/v1/projects/{project_id}/roles/{user_id}",
+    "identity-access",
+    204
+);
+
+#[utoipa::path(
+    get,
+    path = "/v1/projects/{project_id}/access-users/search",
+    tag = "identity-access",
+    params(
+        ("project_id" = uuid::Uuid, Path, description = "Project ID"),
+        ("q" = String, Query, description = "Account search prefix of 2 to 128 characters")
+    ),
+    responses(
+        (status = 200, description = "Matching accounts", body = ProjectAccountSearchResponse),
+        (status = "default", description = "Error response", body = ApiErrorResponse)
+    )
+)]
+#[allow(dead_code, reason = "contract marker consumed by the OpenAPI derive")]
+pub(super) fn search_project_accounts() {}
+
 json_operation!(
     list_project_access_users,
     get,

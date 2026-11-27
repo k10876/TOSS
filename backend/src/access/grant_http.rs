@@ -2,6 +2,7 @@ use super::grant::{
     self, DeleteGroupRoleError, DeleteOrganizationAccessError, UpsertGroupRoleError,
     UpsertOrganizationAccessError,
 };
+use super::grant_model::ProjectAccount;
 use super::grant_persistence;
 use super::{
     ensure_project_role, AccessNeed, ProjectAccessUser, ProjectGroupRoleBinding,
@@ -11,7 +12,7 @@ use crate::app_state::AppState;
 use crate::audit::record_event;
 use crate::http_response::ApiError;
 use crate::protocol::ApiErrorCode;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use serde::{Deserialize, Serialize};
@@ -37,6 +38,44 @@ pub(crate) struct UpsertProjectOrganizationAccessInput {
 #[derive(Serialize, utoipa::ToSchema)]
 pub(crate) struct ProjectAccessUserListResponse {
     pub users: Vec<ProjectAccessUser>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct SearchProjectAccountsQuery {
+    q: String,
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+pub(crate) struct ProjectAccountSearchResponse {
+    pub accounts: Vec<ProjectAccount>,
+}
+
+pub(crate) async fn search_project_accounts(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(project_id): Path<Uuid>,
+    Query(query): Query<SearchProjectAccountsQuery>,
+) -> Result<Json<ProjectAccountSearchResponse>, ApiError> {
+    ensure_project_role(&state.db, &headers, project_id, AccessNeed::Manage).await?;
+    let term = query.q.trim();
+    if !(2..=128).contains(&term.chars().count()) {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            ApiErrorCode::BadRequest,
+            "Enter a search term of 2 to 128 characters",
+        ));
+    }
+    let accounts = grant_persistence::search_project_accounts(&state.db, project_id, term)
+        .await
+        .map_err(|error| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiErrorCode::InternalError,
+                "Failed to search project accounts",
+            )
+            .with_diagnostic("project account search failed", error)
+        })?;
+    Ok(Json(ProjectAccountSearchResponse { accounts }))
 }
 
 pub(crate) async fn list_roles(
@@ -65,15 +104,40 @@ pub(crate) async fn upsert_role(
     Json(input): Json<UpsertRoleInput>,
 ) -> Result<Json<ProjectRoleBinding>, ApiError> {
     let actor = ensure_project_role(&state.db, &headers, project_id, AccessNeed::Manage).await?;
+    if input.role == ProjectRole::Owner {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            ApiErrorCode::BadRequest,
+            "Individual access must be Edit or View only",
+        ));
+    }
     let binding = grant::upsert_project_role(&state.db, project_id, input.user_id, input.role)
         .await
         .map_err(|database_error| {
+            if database_error
+                .as_database_error()
+                .and_then(|error| error.constraint())
+                == Some("project_roles_user_id_fkey")
+            {
+                return ApiError::new(
+                    StatusCode::NOT_FOUND,
+                    ApiErrorCode::NotFound,
+                    "Account not found",
+                );
+            }
             ApiError::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ApiErrorCode::InternalError,
                 "Failed to update project role",
             )
             .with_diagnostic("project role update failed", database_error)
+        })?
+        .ok_or_else(|| {
+            ApiError::new(
+                StatusCode::BAD_REQUEST,
+                ApiErrorCode::BadRequest,
+                "Project owner access cannot be changed",
+            )
         })?;
     state.collaboration.access_changed(project_id).await;
     record_event(
@@ -88,6 +152,35 @@ pub(crate) async fn upsert_role(
     )
     .await;
     Ok(Json(binding))
+}
+
+pub(crate) async fn delete_individual_role(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((project_id, user_id)): Path<(Uuid, Uuid)>,
+) -> Result<StatusCode, ApiError> {
+    let actor = ensure_project_role(&state.db, &headers, project_id, AccessNeed::Manage).await?;
+    let deleted = grant::delete_individual_project_role(&state.db, project_id, user_id)
+        .await
+        .map_err(|error| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiErrorCode::InternalError,
+                "Failed to remove individual project access",
+            )
+            .with_diagnostic("individual project access deletion failed", error)
+        })?;
+    if deleted {
+        state.collaboration.access_changed(project_id).await;
+        record_event(
+            &state.db,
+            Some(actor),
+            "project.role.delete",
+            serde_json::json!({"project_id": project_id, "target_user_id": user_id}),
+        )
+        .await;
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub(crate) async fn list_project_organization_access(

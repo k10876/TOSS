@@ -216,6 +216,8 @@ pub use external_repositories::ExternalGitCheckpointResponse;
         access::list_project_roles,
         access::upsert_project_role,
         access::list_project_access_users,
+        access::search_project_accounts,
+        access::delete_individual_project_role,
         workspace::project_settings,
         workspace::update_project_entry_file,
         workspace::update_project_latex_engine,

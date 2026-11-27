@@ -86,6 +86,7 @@ export {
 export {
   builtinTemplateThumbnailUrl,
   createProjectShareLink,
+  deleteIndividualProjectRole,
   deleteProjectOrganizationAccess,
   joinProjectShareLink,
   listProjectAccessUsers,
@@ -94,8 +95,10 @@ export {
   projectThumbnailUrl,
   resolveProjectShareLink,
   revokeProjectShareLink,
+  searchProjectAccounts,
   temporaryShareLogin,
   uploadProjectThumbnail,
+  upsertIndividualProjectRole,
   upsertProjectOrganizationAccess
 } from "@/lib/api/sharing";
 

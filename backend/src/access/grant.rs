@@ -33,14 +33,36 @@ pub(crate) async fn upsert_project_role(
     project_id: Uuid,
     user_id: Uuid,
     role: ProjectRole,
-) -> Result<ProjectRoleBinding, sqlx::Error> {
+) -> Result<Option<ProjectRoleBinding>, sqlx::Error> {
     let mut transaction = db.begin().await?;
+    grant_persistence::lock_project_access_epoch_for_write(&mut transaction, project_id).await?;
+    if grant_persistence::direct_project_role(&mut transaction, project_id, user_id).await?
+        == Some(ProjectRole::Owner)
+    {
+        return Ok(None);
+    }
     let binding =
         grant_persistence::upsert_role(&mut transaction, project_id, user_id, role, Utc::now())
             .await?;
     grant_persistence::advance_project_access_epoch(&mut transaction, project_id).await?;
     transaction.commit().await?;
-    Ok(binding)
+    Ok(Some(binding))
+}
+
+pub(crate) async fn delete_individual_project_role(
+    db: &PgPool,
+    project_id: Uuid,
+    user_id: Uuid,
+) -> Result<bool, sqlx::Error> {
+    let mut transaction = db.begin().await?;
+    grant_persistence::lock_project_access_epoch_for_write(&mut transaction, project_id).await?;
+    let deleted =
+        grant_persistence::delete_individual_role(&mut transaction, project_id, user_id).await?;
+    if deleted {
+        grant_persistence::advance_project_access_epoch(&mut transaction, project_id).await?;
+    }
+    transaction.commit().await?;
+    Ok(deleted)
 }
 
 pub(crate) async fn upsert_project_organization_access(
@@ -251,12 +273,17 @@ fn merge_access_user(
     source: ProjectAccessSource,
 ) {
     let access_type = role.access_type();
+    let individual_role =
+        (source == ProjectAccessSource::DirectRole && role != ProjectRole::Owner).then_some(role);
     users
         .entry(user_id)
         .and_modify(|entry| {
             if role.rank() > entry.role.rank() {
                 entry.role = role;
                 entry.access_type = access_type;
+            }
+            if individual_role.is_some() {
+                entry.individual_role = individual_role;
             }
             if !entry.sources.contains(&source) {
                 entry.sources.push(source.clone());
@@ -269,6 +296,7 @@ fn merge_access_user(
             role,
             access_type,
             sources: vec![source],
+            individual_role,
         });
 }
 

@@ -66,10 +66,11 @@ pub(crate) use federated_account::{
 };
 pub(crate) use grant::grant_initial_project_owner;
 pub(crate) use grant_http::{
-    delete_group_role, delete_project_organization_access, list_group_roles,
-    list_project_access_users, list_project_organization_access, list_roles, upsert_group_role,
-    upsert_project_organization_access, upsert_role, ProjectAccessUserListResponse,
-    UpsertProjectGroupRoleInput, UpsertProjectOrganizationAccessInput, UpsertRoleInput,
+    delete_group_role, delete_individual_role, delete_project_organization_access,
+    list_group_roles, list_project_access_users, list_project_organization_access, list_roles,
+    search_project_accounts, upsert_group_role, upsert_project_organization_access, upsert_role,
+    ProjectAccessUserListResponse, ProjectAccountSearchResponse, UpsertProjectGroupRoleInput,
+    UpsertProjectOrganizationAccessInput, UpsertRoleInput,
 };
 #[cfg(test)]
 pub(crate) use grant_model::ProjectAccessType;

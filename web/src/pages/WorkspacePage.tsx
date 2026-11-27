@@ -220,6 +220,27 @@ function ResolvedWorkspacePage({
     openPanel,
     beginHorizontalResize
   } = useWorkspaceLayout();
+  const settingsOnAccessReload = useRef({ projectId, visible: effectiveShowSettingsPanel });
+  useLayoutEffect(() => {
+    settingsOnAccessReload.current = { projectId, visible: effectiveShowSettingsPanel };
+  }, [projectId, effectiveShowSettingsPanel]);
+  const reloadForAccessChange = useCallback(() => {
+    const settings = settingsOnAccessReload.current;
+    if (settings.visible) {
+      window.history.replaceState(
+        { ...window.history.state, reopenProjectSettings: settings.projectId },
+        "",
+      );
+    }
+    window.location.reload();
+  }, []);
+  useEffect(() => {
+    if (window.history.state?.reopenProjectSettings !== projectId) return;
+    const state = { ...window.history.state };
+    delete state.reopenProjectSettings;
+    window.history.replaceState(state, "");
+    openPanel("settings");
+  }, [openPanel, projectId]);
   const revisionPanelActive =
     featureAvailability.revisions && effectiveShowRevisionPanel;
   useEffect(() => {
@@ -449,7 +470,8 @@ function ResolvedWorkspacePage({
     workspaceLoaded,
     effectiveUserId,
     shareToken: shareToken ?? null,
-    guestSession: shareGuestSession
+    guestSession: shareGuestSession,
+    onAccessChanged: reloadForAccessChange
   });
   const {
     lastSavedDocument,
@@ -477,7 +499,8 @@ function ResolvedWorkspacePage({
     effectiveUserId,
     effectiveUserName,
     shareToken: shareToken ?? null,
-    guestSession: shareGuestSession
+    guestSession: shareGuestSession,
+    onAccessChanged: reloadForAccessChange
   });
   const syncWorkspaceFromServer = useWorkspaceRemoteSync({
     sessionActor,

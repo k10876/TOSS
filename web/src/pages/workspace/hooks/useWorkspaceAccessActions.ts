@@ -6,12 +6,15 @@ import {
 } from "react";
 import {
   createProjectShareLink,
+  deleteIndividualProjectRole,
   deleteProjectOrganizationAccess,
   listProjectAccessUsers,
   listProjectOrganizationAccess,
   listProjectShareLinks,
   revokeProjectShareLink,
+  upsertIndividualProjectRole,
   upsertProjectOrganizationAccess,
+  type IndividualProjectRole,
   type ProjectPermission,
 } from "@/lib/api";
 import type { Translator } from "@/lib/i18n";
@@ -53,6 +56,7 @@ export function useWorkspaceAccessActions(
     queryKey: [
       "project-access",
       input.sessionGeneration,
+      projectId,
       presenceMembershipKey,
     ],
     queryFn: async () => {
@@ -166,6 +170,16 @@ export function useWorkspaceAccessActions(
     }
   }
 
+  async function setIndividualRole(userId: string, role: IndividualProjectRole | null) {
+    if (!input.projectAccessEnabled || !projectId || !canManageProject) return;
+    if (role === null) {
+      await deleteIndividualProjectRole(projectId, userId);
+    } else {
+      await upsertIndividualProjectRole(projectId, userId, role);
+    }
+    await refreshProjectAccessData();
+  }
+
   async function setTemplateState(next: boolean) {
     if (!input.projectId || !input.canManageProject) return;
     try {
@@ -197,5 +211,6 @@ export function useWorkspaceAccessActions(
     upsertOrganizationAccess,
     removeOrganizationAccess,
     setTemplateState,
+    setIndividualRole,
   };
 }
